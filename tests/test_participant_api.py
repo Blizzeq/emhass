@@ -1398,6 +1398,9 @@ def test_a_commit_through_the_route_publishes_and_records_the_plan_it_names(data
     # the kept plan's write time, which a resume after a restart reads back
     kept = participant_api.committed_plan_path(_conf(data_path), "q1")
     assert set(stamps) == {_format_generated_at(kept.stat().st_mtime)}
+    # and publish-data, which reads the latest plan's write time, reports the same
+    latest = data_path / "opt_res_latest.csv"
+    assert set(stamps) == {_format_generated_at(latest.stat().st_mtime)}
 
 
 def test_a_commit_home_assistant_did_not_take_is_partial_and_not_recorded(data_path):
@@ -8009,3 +8012,16 @@ def test_a_commit_that_raises_logs_the_type_only(data_path, monkeypatch, caplog)
     assert out[0] == "partial"
     assert _SERVER_MARKER not in caplog.text
     assert "publishing the committed plan failed (RuntimeError)" in caplog.text
+
+
+def test_every_whole_file_writer_keeps_the_write_time_it_is_given(tmp_path):
+    """The latest plan of a commit carries the kept plan's time in every folder layout."""
+    ns = 1_700_000_000_000_000_000
+    plain, whole, outside = tmp_path / "plain", tmp_path / "whole", tmp_path / "outside"
+    asyncio.run(utils.replace_file(plain, "x", mtime_ns=ns))
+    state_files.replace_whole_sync(whole, b"x", mtime_ns=ns)
+    written = [plain, whole]
+    if os.open in os.supports_dir_fd:  # replace_outside_private is POSIX only
+        state_files.replace_outside_private(outside, b"x", mtime_ns=ns)
+        written.append(outside)
+    assert [path.stat().st_mtime_ns for path in written] == [ns] * len(written)

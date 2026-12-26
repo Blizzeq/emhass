@@ -358,7 +358,10 @@ async def publish_commit(
     async def record(idd: dict) -> None:
         # The latest plan, whole, only once it is published.
         csv = pathlib.Path(emhass_conf["data_path"]) / default_csv_filename
-        await utils.replace_file(csv, res.to_csv(index_label="timestamp"))
+        # publish-data takes generated_at from this file's write time: the plan's own
+        await utils.replace_file(
+            csv, res.to_csv(index_label="timestamp"), mtime_ns=res.attrs.get("generated_at_ns")
+        )
         stamp = _record_optim_snapshot(
             idd, last_run.ACTION_NAIVE_MPC_OPTIM, res, t0, logger, origin=origin
         )
@@ -934,7 +937,9 @@ COMMITTED_PLANS = "participant_plans"  # each commit's plan, for resuming it
 def _keep_generated_at(res: pd.DataFrame, kept: pathlib.Path) -> None:
     """Give `res` the write time of its kept plan as generated_at, so a resume
     after a restart reports the same time as the commit did."""
-    res.attrs["generated_at"] = _format_generated_at(kept.stat().st_mtime)
+    written = kept.stat()
+    res.attrs["generated_at"] = _format_generated_at(written.st_mtime)
+    res.attrs["generated_at_ns"] = written.st_mtime_ns
 
 
 def committed_plan_path(emhass_conf: dict, commit_id: str) -> pathlib.Path:
