@@ -265,6 +265,9 @@ _PER_LOAD_STATE_KEYS = (
 # Keys where an explicit null means the same as leaving the key out, on every action.
 # soc_target is not one of them: the day-ahead and perfect runs convert it to a number.
 _NULLABLE_RUNTIME_KEYS = (
+    "first_time_step_effective_time",
+    "first_time_step_elapsed_import",
+    "prediction_horizon",
     "soc_target_timestep",
     "battery_availability",
     "battery_discharge_availability",
@@ -312,6 +315,10 @@ def build_runtime_params_component(runtime_params: dict) -> dict:
                 forms = [item, {"type": "array", "items": item}, {"type": "string"}]
                 schema = {"anyOf": forms} | annotations
             if key in _NULLABLE_RUNTIME_KEYS:
+                if "anyOf" not in schema:
+                    outer = {*annotations, "default"}
+                    value = {k: v for k, v in schema.items() if k not in outer}
+                    schema = {"anyOf": [value]} | {k: v for k, v in schema.items() if k in outer}
                 schema["anyOf"] = [*schema["anyOf"], {"type": "null"}]
             props[key] = schema
     for key, title, unit, desc in _FORECAST_INPUT_FIELDS:

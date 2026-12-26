@@ -268,6 +268,10 @@ class TestBuildSpec(unittest.TestCase):
         for key in gen._NULLABLE_RUNTIME_KEYS:
             with self.subTest(key=key):
                 self.assertIn({"type": "null"}, props[key]["anyOf"])
+        self.assertEqual(
+            props["first_time_step_elapsed_import"]["anyOf"],
+            [{"type": "number", "minimum": 0}, {"type": "null"}],
+        )
         for key in ("soc_init", "soc_final", "soc_target"):
             self.assertNotIn({"type": "null"}, props[key]["anyOf"])
         paired = component["dependentSchemas"]["pv_power_forecast_p10"]["properties"]
